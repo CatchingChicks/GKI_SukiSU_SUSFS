@@ -201,26 +201,13 @@ jobs:
             exit 1
           fi
 
-      - name: Add BBG
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$CONFIG"
-          echo "Adding BBG..."
-          wget -O- https://github.com/vc-teahouse/Baseband-guard/raw/main/setup.sh | bash
-          echo "CONFIG_BBG=y" >> common/arch/arm64/configs/gki_defconfig
-          sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/lockdown/lockdown,baseband_guard/ } }' common/security/Kconfig
-
       - name: Add KernelSU
         run: |
           echo "Changing to configuration directory: $CONFIG..."
           cd "$CONFIG"
           if [ "${{ inputs.kernelsu_variant }}" == "SukiSU" ]; then
-            echo "Adding SukiSU..."
-            curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/main/kernel/setup.sh" | bash $BRANCH
-            cd KernelSU
-            git revert -m 1 $(git log --grep="KSU_SUKISU" --pretty=format:"%h") -n || true
-            # git revert -m 1 $(git log --grep="remove devpts hook" --pretty=format:"%h") -n
+            echo "Adding SukiSU-Nova..."
+            curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/main/kernel/setup.sh" | bash -s main
           fi
 
       # - name: Apply SUSFS Patches for KernelSU Variants
@@ -356,7 +343,6 @@ jobs:
 
           # echo "CONFIG_KSU_SUSFS_SUS_SU=n" >> ./common/arch/arm64/configs/gki_defconfig
           
-          echo "CONFIG_KSU_MANUAL_HOOK=y" >> ./common/arch/arm64/configs/gki_defconfig
           echo "CONFIG_KSU_MANUAL_SU=n" >> ./common/arch/arm64/configs/gki_defconfig
 
           # Add SUSFS configuration settings
