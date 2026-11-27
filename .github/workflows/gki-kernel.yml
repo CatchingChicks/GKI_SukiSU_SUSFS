@@ -50,7 +50,7 @@ jobs:
         with:
           root-reserve-mb: 8192
           temp-reserve-mb: 2048
-          swap-size-mb: 2048
+          swap-size-mb: 0
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
@@ -440,12 +440,34 @@ jobs:
 
       - name: Free disk before build
         run: |
+          set -x
           df -h /
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo apt-get clean || true
           rm -rf ~/.cache/bazel ~/.ccache || true
-          sudo apt-get clean
+          BIG=$(df -Pk | awk 'NR>1 && $2>20971520 && $6!="/" {print $6}' | sort -u | head -1)
+          if [ -z "$BIG" ]; then BIG=/mnt; fi
+          echo "BIG=$BIG" >> $GITHUB_ENV
+          echo "BIG volume: $BIG"
+          df -h "$BIG" || true
+          sudo mkdir -p "$BIG/ak3out" "$BIG/bazelcache"
+          sudo chown -R "$(id -u)":"$(id -g)" "$BIG/ak3out" "$BIG/bazelcache"
+          mkdir -p ~/.cache
+          ln -sfn "$BIG/bazelcache" ~/.cache/bazel
+          rm -rf "$CONFIG/out"
+          ln -sfn "$BIG/ak3out" "$CONFIG/out"
+          ls -la "$CONFIG/out"
           df -h /
           du -sh "$CONFIG" 2>/dev/null || true
+          { df -h; echo "--- big:"; df -h "$BIG" || true; echo "--- source:"; du -sh "$CONFIG"/* 2>/dev/null | sort -h | tail -8; } > /tmp/disk.txt 2>&1 || true
+          cp /tmp/disk.txt "$GITHUB_WORKSPACE/disk.txt" || true
+
+      - name: Upload disk report
+        uses: actions/upload-artifact@v4
+        with:
+          name: disk-report
+          path: disk.txt
+          retention-days: 3
 
       - name: Build with retry
         uses: nick-fields/retry@v3
